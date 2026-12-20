@@ -1,0 +1,19 @@
+<h1>{{#if editing}}编辑供应商{{else}}新建供应商{{/if}}</h1>
+<form class="card" method="post" action="{{action}}">
+  <input type="hidden" name="_csrf" value="{{user.csrf}}">
+  <label for="name">名称</label><input id="name" name="name" value="{{values.name}}" required>
+  <label for="type">类型</label>
+  <select id="type" name="type">
+    {{#each providerTypes}}
+    <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+    {{/each}}
+  </select>
+  <label for="baseUrl">基础地址</label><input id="baseUrl" name="baseUrl" value="{{values.baseUrl}}" required>
+  <label for="description">描述</label><input id="description" name="description" value="{{values.description}}">
+  <label for="models">模型列表（每行一个模型 ID）</label><textarea id="models" name="models" rows="6" placeholder="例如：deepseek-chat">{{values.modelsText}}</textarea>
+  <label><input type="checkbox" name="enabled" {{#if values.enabled}}checked{{/if}}> 启用</label>
+  <div class="actions form-actions">
+    <button type="submit">保存</button>
+    <a href="/admin/providers"><button type="button" class="secondary">取消</button></a>
+  </div>
+</form>

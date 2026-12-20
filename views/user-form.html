@@ -1,0 +1,20 @@
+<h1>{{#if editing}}编辑用户{{else}}新建用户{{/if}}</h1>
+<form class="card" method="post" action="{{action}}">
+  <input type="hidden" name="_csrf" value="{{user.csrf}}">
+  <label for="username">用户名</label>
+  <input id="username" name="username" value="{{values.username}}" {{#if editing}}readonly{{else}}required{{/if}}>
+  <label for="displayName">显示名称</label>
+  <input id="displayName" name="displayName" value="{{values.displayName}}">
+  <label for="password">密码 {{#if editing}}<span class="muted">（留空表示不修改）</span>{{/if}}</label>
+  <input id="password" name="password" type="password" {{#if editing}}{{else}}required{{/if}}>
+  <label for="role">角色</label>
+  <select id="role" name="role">
+    <option value="user" {{#if roleUserSelected}}selected{{/if}}>普通用户</option>
+    <option value="admin" {{#if roleAdminSelected}}selected{{/if}}>管理员</option>
+  </select>
+  <label><input type="checkbox" name="active" {{#if values.active}}checked{{/if}}> 启用</label>
+  <div class="actions form-actions">
+    <button type="submit">保存</button>
+    <a href="/admin/users"><button type="button" class="secondary">取消</button></a>
+  </div>
+</form>

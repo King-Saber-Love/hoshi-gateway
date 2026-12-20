@@ -1,0 +1,12 @@
+<div class="login-wrap">
+  <form class="login-card" method="post" action="/admin/login">
+    <h1>hoshi-gateway</h1>
+    <p class="muted">管理员登录</p>
+    {{#if error}}<p class="error">{{error}}</p>{{/if}}
+    <label for="username">用户名</label>
+    <input id="username" name="username" autocomplete="username" required>
+    <label for="password">密码</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">登录</button>
+  </form>
+</div>

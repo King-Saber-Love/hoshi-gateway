@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} · hoshi-gateway</title>
+  <link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body>
+  {{#if user}}
+  <nav>
+    <a href="/admin">总览</a>
+    <a href="/admin/users">用户管理</a>
+    <a href="/admin/providers">供应商管理</a>
+    <a href="/admin/keys">密钥管理</a>
+    <a href="/admin/plugins">插件管理</a>
+    <span class="spacer"></span>
+    <span class="who">{{user.username}} · {{user.roleLabel}}</span>
+    <form class="inline" method="post" action="/admin/logout">
+      <input type="hidden" name="_csrf" value="{{user.csrf}}">
+      <button type="submit" class="link-button">退出登录</button>
+    </form>
+  </nav>
+  {{/if}}
+  <main>{{{body}}}</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<h1>插件管理</h1>
+<div class="card"><a href="/admin/plugins/new"><button type="button">新建插件</button></a></div>
+<table>
+  <thead><tr><th>插件名称</th><th>描述</th><th>GitHub 地址</th><th>版本</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>
+    {{#each plugins}}
+    <tr>
+      <td>{{name}}</td>
+      <td>{{description}}</td>
+      <td>{{#if githubUrl}}<a href="{{githubUrl}}">{{githubUrl}}</a>{{else}}-{{/if}}</td>
+      <td>{{version}}</td>
+      <td>{{#if enabled}}启用{{else}}停用{{/if}}</td>
+      <td>
+        <div class="actions">
+          <a href="/admin/plugins/{{id}}/edit">编辑</a>
+          <form class="inline" method="post" action="/admin/plugins/{{id}}/delete">
+            <input type="hidden" name="_csrf" value="{{user.csrf}}">
+            <button type="submit" class="danger">删除</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="6">暂无插件</td></tr>
+    {{/each}}
+  </tbody>
+</table>

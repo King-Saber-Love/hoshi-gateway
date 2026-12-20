@@ -1,0 +1,24 @@
+<h1>用户-供应商密钥</h1>
+<div class="card"><a href="/admin/keys/new"><button type="button">分配密钥</button></a></div>
+<table>
+  <thead><tr><th>用户</th><th>供应商</th><th>标签</th><th>密钥</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>
+    {{#each keys}}
+    <tr>
+      <td>{{userName}}</td>
+      <td>{{providerName}}</td>
+      <td>{{label}}</td>
+      <td><code>{{apiKeyPreview}}</code></td>
+      <td>{{#if enabled}}启用{{else}}停用{{/if}}</td>
+      <td>
+        <form class="inline" method="post" action="/admin/keys/{{id}}/delete">
+          <input type="hidden" name="_csrf" value="{{user.csrf}}">
+          <button type="submit" class="danger">删除</button>
+        </form>
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="6">暂无密钥</td></tr>
+    {{/each}}
+  </tbody>
+</table>

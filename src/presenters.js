@@ -1,0 +1,69 @@
+import { decryptSecret } from './crypto.js';
+
+/** Public user fields. */
+export function presentUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    role: user.role,
+    active: user.active,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}
+
+/** Public provider fields. */
+export function presentProvider(provider) {
+  return {
+    id: provider.id,
+    name: provider.name,
+    type: provider.type,
+    baseUrl: provider.baseUrl,
+    description: provider.description,
+    models: [...(provider.models ?? [])],
+    enabled: provider.enabled,
+    createdAt: provider.createdAt,
+    updatedAt: provider.updatedAt,
+  };
+}
+
+function maskSecret(plaintext) {
+  if (plaintext.length <= 8) return '****';
+  return `${plaintext.slice(0, 4)}****${plaintext.slice(-4)}`;
+}
+
+/** Public key assignment fields with optional decrypted secret. */
+export function presentKey(key, encryptionKey, includeSecret = false) {
+  const plaintext = decryptSecret(
+    { iv: key.secretIv, ciphertext: key.secretCiphertext, authTag: key.secretAuthTag },
+    encryptionKey,
+  );
+  return {
+    id: key.id,
+    userId: key.userId,
+    providerId: key.providerId,
+    label: key.label,
+    enabled: key.enabled,
+    apiKeyPreview: maskSecret(plaintext),
+    ...(includeSecret ? { apiKey: plaintext } : {}),
+    createdAt: key.createdAt,
+    updatedAt: key.updatedAt,
+  };
+}
+
+/** Public plugin fields. */
+export function presentPlugin(plugin) {
+  return {
+    id: plugin.id,
+    name: plugin.name,
+    version: plugin.version,
+    description: plugin.description,
+    githubUrl: plugin.githubUrl,
+    manifestUrl: plugin.manifestUrl,
+    checksum: plugin.checksum,
+    enabled: plugin.enabled,
+    createdAt: plugin.createdAt,
+    updatedAt: plugin.updatedAt,
+  };
+}

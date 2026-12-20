@@ -1,0 +1,19 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8787
+  },
+  "storage": {
+    "dataDir": "./data",
+    "databaseFile": "gateway.sqlite",
+    "secretFile": "secret.key"
+  },
+  "bootstrapAdmin": {
+    "username": "admin",
+    "password": "replace-with-a-strong-password"
+  },
+  "security": {
+    "tokenTtlSeconds": 604800,
+    "secret": ""
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "hoshi-gateway",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Enterprise gateway for Hoshi Harness: users, providers, user-provider keys, plugins, and client login.",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "smoke": "node tests/smoke.mjs",
+    "test": "node tests/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

@@ -1,0 +1,28 @@
+<h1>用户管理</h1>
+<div class="card"><a href="/admin/users/new"><button type="button">新建用户</button></a></div>
+<table>
+  <thead><tr><th>用户名</th><th>显示名称</th><th>角色</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>
+    {{#each users}}
+    <tr>
+      <td>{{username}}</td>
+      <td>{{displayName}}</td>
+      <td>{{roleLabel}}</td>
+      <td>{{#if active}}启用{{else}}停用{{/if}}</td>
+      <td>
+        <div class="actions">
+          <a href="/admin/users/{{id}}/edit">编辑</a>
+          {{#if active}}
+          <form class="inline" method="post" action="/admin/users/{{id}}/deactivate">
+            <input type="hidden" name="_csrf" value="{{user.csrf}}">
+            <button type="submit" class="danger">停用</button>
+          </form>
+          {{/if}}
+        </div>
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="5">暂无用户</td></tr>
+    {{/each}}
+  </tbody>
+</table>

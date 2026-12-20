@@ -1,0 +1,15 @@
+<h1>{{#if editing}}编辑插件{{else}}新建插件{{/if}}</h1>
+<form class="card" method="post" action="{{action}}">
+  <input type="hidden" name="_csrf" value="{{user.csrf}}">
+  <label for="name">插件名称</label><input id="name" name="name" value="{{values.name}}" required>
+  <label for="githubUrl">GitHub 地址</label><input id="githubUrl" name="githubUrl" value="{{values.githubUrl}}" placeholder="https://github.com/owner/repo">
+  <label for="description">描述</label><input id="description" name="description" value="{{values.description}}">
+  <label for="version">版本</label><input id="version" name="version" value="{{values.version}}" required>
+  <label for="manifestUrl">Manifest 地址</label><input id="manifestUrl" name="manifestUrl" value="{{values.manifestUrl}}">
+  <label for="checksum">校验值</label><input id="checksum" name="checksum" value="{{values.checksum}}">
+  <label><input type="checkbox" name="enabled" {{#if values.enabled}}checked{{/if}}> 启用</label>
+  <div class="actions form-actions">
+    <button type="submit">保存</button>
+    <a href="/admin/plugins"><button type="button" class="secondary">取消</button></a>
+  </div>
+</form>

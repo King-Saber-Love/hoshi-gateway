@@ -1,0 +1,19 @@
+<h1>分配密钥</h1>
+<form class="card" method="post" action="/admin/keys">
+  <input type="hidden" name="_csrf" value="{{user.csrf}}">
+  <label for="userId">用户</label>
+  <select id="userId" name="userId" required>
+    {{#each users}}<option value="{{id}}">{{username}}</option>{{/each}}
+  </select>
+  <label for="providerId">供应商</label>
+  <select id="providerId" name="providerId" required>
+    {{#each providers}}<option value="{{id}}">{{name}}</option>{{/each}}
+  </select>
+  <label for="label">标签</label><input id="label" name="label" value="主密钥" required>
+  <label for="apiKey">API 密钥</label><input id="apiKey" name="apiKey" type="password" required>
+  <label><input type="checkbox" name="enabled" checked> 启用</label>
+  <div class="actions form-actions">
+    <button type="submit">保存</button>
+    <a href="/admin/keys"><button type="button" class="secondary">取消</button></a>
+  </div>
+</form>

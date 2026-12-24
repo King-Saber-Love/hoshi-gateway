@@ -110,6 +110,26 @@ export function mapMarketSkill(row) {
   };
 }
 
+/** Map a market connector row to its public metadata. */
+export function mapMarketConnector(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    description: row.description,
+    category: row.category,
+    icon: row.icon,
+    packageName: row.package_name,
+    version: row.version,
+    requiresAccount: Boolean(row.requires_account),
+    policy: row.policy,
+    enabled: Boolean(row.enabled),
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+  };
+}
+
 /** Map a tokens row to the internal token record. */
 export function mapToken(row) {
   if (!row) return null;

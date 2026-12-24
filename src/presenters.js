@@ -108,3 +108,22 @@ export function presentMarketSkill(skill) {
     updatedAt: skill.updatedAt,
   };
 }
+
+/** Public enterprise connector metadata. */
+export function presentMarketConnector(connector) {
+  return {
+    id: connector.id,
+    slug: connector.slug,
+    name: connector.name,
+    description: connector.description,
+    category: connector.category,
+    icon: connector.icon,
+    packageName: connector.packageName,
+    version: connector.version,
+    requiresAccount: connector.requiresAccount,
+    policy: connector.policy,
+    enabled: connector.enabled,
+    createdAt: connector.createdAt,
+    updatedAt: connector.updatedAt,
+  };
+}

@@ -125,9 +125,13 @@ try {
     INSERT INTO schema_migrations(version, applied_at) VALUES (5, 0);
   `);
   applyMigrations(compatibleDb);
-  assert.equal(compatibleDb.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 6);
+  assert.equal(compatibleDb.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 7);
   assert.equal(
     compatibleDb.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'gateway_market_skills'").get().n,
+    1,
+  );
+  assert.equal(
+    compatibleDb.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'gateway_market_connectors'").get().n,
     1,
   );
   compatibleDb.close();
@@ -135,11 +139,11 @@ try {
   const unsupportedDb = new DatabaseSync(':memory:');
   unsupportedDb.exec(`
     CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
-    INSERT INTO schema_migrations(version, applied_at) VALUES (7, 0);
+    INSERT INTO schema_migrations(version, applied_at) VALUES (8, 0);
   `);
   assert.throws(
     () => applyMigrations(unsupportedDb),
-    /Database schema version 7 is newer than gateway version 6/,
+    /Database schema version 8 is newer than gateway version 7/,
   );
   unsupportedDb.close();
 
@@ -585,7 +589,7 @@ try {
     const migrated = openDatabase({ dataDir: legacyData, databaseFile: 'gateway.sqlite' });
     try {
       assert.deepEqual(createProvidersRepository(migrated).findById('prv_legacy').models, []);
-      assert.equal(migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 6);
+      assert.equal(migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 7);
     } finally {
       migrated.close();
     }
@@ -807,6 +811,129 @@ try {
   assert.equal(uiDeleteExpert.status, 303);
   const deletedExpert = await request(`/api/v1/admin/experts/${uiExpert.id}`, { token: adminToken });
   assert.equal(deletedExpert.status, 404);
+
+  // --- Enterprise connectors: catalog, policy validation, and client listing ---
+  const unauthConnectors = await request('/api/v0/client/connectors');
+  assert.equal(unauthConnectors.status, 401);
+
+  const createdConnector = await request('/api/v1/admin/connectors', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      slug: 'feishu',
+      name: '飞书',
+      description: '使用飞书文档和消息。',
+      category: '办公协作',
+      icon: 'feishu',
+      packageName: '@deepseek-ai/dsh-feishu',
+      version: '0.3.0-rc.4',
+      requiresAccount: true,
+      policy: 'required',
+      enabled: true,
+    },
+  });
+  assert.equal(createdConnector.status, 201);
+  assert.equal(createdConnector.body.connector.slug, 'feishu');
+  assert.equal(createdConnector.body.connector.policy, 'required');
+  assert.equal(createdConnector.body.connector.requiresAccount, true);
+
+  const duplicateConnector = await request('/api/v1/admin/connectors', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      slug: 'feishu',
+      name: '飞书',
+      packageName: '@deepseek-ai/dsh-feishu',
+      version: '0.3.0-rc.4',
+    },
+  });
+  assert.equal(duplicateConnector.status, 409);
+  assert.equal(duplicateConnector.body.error, 'connector_slug_exists');
+
+  const invalidConnectorPackage = await request('/api/v1/admin/connectors', {
+    method: 'POST',
+    token: adminToken,
+    body: { slug: 'bad-package', name: 'Bad', packageName: 'not a package', version: '1.0.0' },
+  });
+  assert.equal(invalidConnectorPackage.status, 400);
+
+  const invalidConnectorPolicy = await request('/api/v1/admin/connectors', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      slug: 'bad-policy',
+      name: 'Bad',
+      packageName: '@deepseek-ai/dsh-linear',
+      version: '1.0.0',
+      policy: 'always',
+    },
+  });
+  assert.equal(invalidConnectorPolicy.status, 400);
+
+  const disabledConnector = await request('/api/v1/admin/connectors', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      slug: 'notion',
+      name: 'Notion',
+      packageName: '@deepseek-ai/dsh-notion',
+      version: '0.3.0-rc.4',
+      enabled: false,
+    },
+  });
+  assert.equal(disabledConnector.status, 201);
+  assert.equal(disabledConnector.body.connector.policy, 'optional');
+
+  const clientConnectors = await request('/api/v0/client/connectors', { token: uiLoginAlice.body.token });
+  assert.equal(clientConnectors.status, 200);
+  assert.equal(clientConnectors.body.connectors.length, 1);
+  assert.equal(clientConnectors.body.connectors[0].slug, 'feishu');
+
+  const updatedConnector = await request('/api/v1/admin/connectors/feishu', {
+    method: 'PATCH',
+    token: adminToken,
+    body: { policy: 'blocked', version: '0.3.1' },
+  });
+  assert.equal(updatedConnector.status, 200);
+  assert.equal(updatedConnector.body.connector.policy, 'blocked');
+  assert.equal(updatedConnector.body.connector.version, '0.3.1');
+
+  const connectorsUi = await request('/admin/connectors', { cookie });
+  assert.equal(connectorsUi.status, 200);
+  assert.match(connectorsUi.body, /连接器管理/);
+  assert.match(connectorsUi.body, /feishu/);
+  const connectorForm = await request('/admin/connectors/new', { cookie });
+  assert.match(connectorForm.body, /name="packageName"/);
+  assert.match(connectorForm.body, /name="policy"/);
+  const connectorCsrf = connectorForm.body.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  assert.ok(connectorCsrf);
+  const uiCreateConnector = await request('/admin/connectors', {
+    method: 'POST',
+    cookie,
+    form: {
+      _csrf: connectorCsrf,
+      slug: 'dingtalk',
+      name: '钉钉',
+      category: '办公协作',
+      description: '使用钉钉消息。',
+      icon: 'dingtalk',
+      packageName: '@deepseek-ai/dsh-dingtalk',
+      version: '0.3.0-rc.4',
+      policy: 'optional',
+      requiresAccount: 'on',
+      enabled: 'on',
+    },
+    redirect: 'manual',
+  });
+  assert.equal(uiCreateConnector.status, 303);
+  const uiConnector = await request('/api/v1/admin/connectors/dingtalk', { token: adminToken });
+  assert.equal(uiConnector.body.connector.name, '钉钉');
+
+  const deletedConnector = await request('/api/v1/admin/connectors/dingtalk', {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert.equal(deletedConnector.status, 204);
 
   console.log('hoshi-gateway smoke test passed');
 } finally {

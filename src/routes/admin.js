@@ -175,6 +175,27 @@ export async function handleAdmin(req, res, context, url, path, method) {
     return sendNoContent(res);
   }
 
+  if (path === '/api/v1/admin/connectors' && method === 'GET') {
+    return sendJson(res, 200, { connectors: admin.listConnectors() });
+  }
+  if (path === '/api/v1/admin/connectors' && method === 'POST') {
+    const body = await readJson(req);
+    return sendJson(res, 201, { connector: admin.createConnector(body) });
+  }
+
+  match = path.match(/^\/api\/v1\/admin\/connectors\/([^/]+)$/);
+  if (match && method === 'GET') {
+    return sendJson(res, 200, { connector: admin.getConnector(idFrom(match)) });
+  }
+  if (match && method === 'PATCH') {
+    const body = await readJson(req);
+    return sendJson(res, 200, { connector: admin.updateConnector(idFrom(match), body) });
+  }
+  if (match && method === 'DELETE') {
+    admin.deleteConnector(idFrom(match));
+    return sendNoContent(res);
+  }
+
   if (path === '/api/v1/admin/plugins' && method === 'GET') {
     return sendJson(res, 200, { plugins: admin.listPlugins() });
   }

@@ -42,6 +42,36 @@ export function marketSkillFormPage({ user, values = {} }) {
   });
 }
 
+/** Build the connector list page. */
+export function marketConnectorsPage({ user, connectors }) {
+  const policyLabels = { optional: '可选', required: '必装', blocked: '禁用' };
+  return renderView('connectors', {
+    title: '连接器管理',
+    user,
+    connectors: connectors.map((connector) => ({
+      ...connector,
+      policyLabel: policyLabels[connector.policy] ?? connector.policy,
+      accountLabel: connector.requiresAccount ? '需要账号' : '无需账号',
+      statusLabel: connector.enabled ? '启用' : '停用',
+    })),
+  });
+}
+
+/** Build the connector create/edit page. */
+export function marketConnectorFormPage({ user, values = {} }) {
+  const editing = Boolean(values.slug);
+  return renderView('connector-form', {
+    title: editing ? '编辑连接器' : '新建连接器',
+    user,
+    values,
+    editing,
+    policyOptional: (values.policy ?? 'optional') === 'optional',
+    policyRequired: values.policy === 'required',
+    policyBlocked: values.policy === 'blocked',
+    action: editing ? `/admin/connectors/${encodeURIComponent(values.slug)}/edit` : '/admin/connectors',
+  });
+}
+
 /** Build the users list HTML. */
 export function usersPage({ user, users }) {
   return renderView('users', {

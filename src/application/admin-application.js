@@ -1,5 +1,5 @@
 import {
-  presentExpert, presentKey, presentMarketSkill, presentPlugin, presentProvider, presentUser,
+  presentExpert, presentKey, presentMarketConnector, presentMarketSkill, presentPlugin, presentProvider, presentUser,
 } from '../presenters.js';
 
 /** Administrator use cases returning DTOs only. */
@@ -14,6 +14,7 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
         plugins: services.plugins.list().length,
         experts: services.experts.listAll().length,
         skills: services.marketSkills.count(),
+        connectors: services.marketConnectors.count(),
       },
     };
   }
@@ -141,6 +142,26 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
     services.marketSkills.remove(slug);
   }
 
+  function listConnectors() {
+    return services.marketConnectors.list().map(presentMarketConnector);
+  }
+
+  function getConnector(slug) {
+    return presentMarketConnector(services.marketConnectors.get(slug, { includeDisabled: true }));
+  }
+
+  function createConnector(input) {
+    return presentMarketConnector(services.marketConnectors.create(input));
+  }
+
+  function updateConnector(slug, patch) {
+    return presentMarketConnector(services.marketConnectors.update(slug, patch));
+  }
+
+  function deleteConnector(slug) {
+    services.marketConnectors.remove(slug);
+  }
+
   return {
     dashboard,
     listUsers,
@@ -173,5 +194,10 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
     createSkill,
     updateSkill,
     deleteSkill,
+    listConnectors,
+    getConnector,
+    createConnector,
+    updateConnector,
+    deleteConnector,
   };
 }

@@ -1,0 +1,31 @@
+<h1>连接器管理</h1>
+<div class="card">
+  <p class="muted">管理企业可用的连接器。连接器对应官方插件包，Desktop 通过插件管理器安装或启停；必装连接器会在后台自动安装，禁用的连接器会被强制停用。</p>
+  <a href="/admin/connectors/new"><button type="button">新建连接器</button></a>
+</div>
+<table>
+  <thead><tr><th>连接器</th><th>分类</th><th>插件包</th><th>策略</th><th>账号</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>
+    {{#each connectors}}
+    <tr>
+      <td><strong>{{name}}</strong><br><span class="muted">{{slug}} · {{description}}</span></td>
+      <td>{{category}}</td>
+      <td><code>{{packageName}}</code><br><span class="muted">{{version}}</span></td>
+      <td>{{policyLabel}}</td>
+      <td>{{accountLabel}}</td>
+      <td>{{statusLabel}}</td>
+      <td>
+        <div class="actions">
+          <a href="/admin/connectors/{{slug}}/edit">编辑</a>
+          <form class="inline" method="post" action="/admin/connectors/{{slug}}/delete">
+            <input type="hidden" name="_csrf" value="{{user.csrf}}">
+            <button type="submit" class="danger">删除</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="7">暂无连接器</td></tr>
+    {{/each}}
+  </tbody>
+</table>

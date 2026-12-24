@@ -8,7 +8,7 @@ export function createApplication({ services, encryptionKey, configPath }) {
     auth: createAuthApplication({ auth: services.auth }),
     admin: createAdminApplication({ services, encryptionKey, configPath }),
     client: createClientApplication({
-      client: { ...services.client, marketSkills: services.marketSkills },
+      client: { ...services.client, marketSkills: services.marketSkills, marketConnectors: services.marketConnectors },
       experts: services.experts,
     }),
   };

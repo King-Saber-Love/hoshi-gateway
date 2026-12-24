@@ -78,5 +78,12 @@ export async function handleClient(req, res, context, path, method) {
     sendJson(res, 200, { skill: context.application.client.getMarketSkill(decodeURIComponent(skillMatch[1])) });
     return true;
   }
+  if (path === '/api/v0/client/connectors') {
+    requireSession(req, context);
+    if (method === 'GET') {
+      sendJson(res, 200, { connectors: context.application.client.listMarketConnectors() });
+      return true;
+    }
+  }
   return false;
 }

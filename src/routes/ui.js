@@ -18,6 +18,8 @@ import {
   keyFormPage,
   keysPage,
   loginPage,
+  marketConnectorFormPage,
+  marketConnectorsPage,
   marketSkillFormPage,
   marketSkillsPage,
   pluginFormPage,
@@ -401,6 +403,61 @@ export async function handleUi(req, res, context, path, method) {
     verifyCsrf(await readForm(req), user);
     admin.deleteSkill(idFrom(match));
     return sendRedirect(res, '/admin/skills');
+  }
+
+  if (path === '/admin/connectors' && method === 'GET') {
+    return sendHtml(res, 200, marketConnectorsPage({ user, connectors: admin.listConnectors() }));
+  }
+  if (path === '/admin/connectors/new' && method === 'GET') {
+    return sendHtml(res, 200, marketConnectorFormPage({
+      user,
+      values: { version: '0.3.0', policy: 'optional', requiresAccount: true, enabled: true },
+    }));
+  }
+  if (path === '/admin/connectors' && method === 'POST') {
+    const form = await readForm(req);
+    verifyCsrf(form, user);
+    admin.createConnector({
+      slug: form.slug,
+      name: form.name,
+      category: form.category,
+      description: form.description,
+      icon: form.icon,
+      packageName: form.packageName,
+      version: form.version,
+      requiresAccount: checkbox(form, 'requiresAccount', true),
+      policy: form.policy,
+      enabled: checkbox(form, 'enabled', true),
+    });
+    return sendRedirect(res, '/admin/connectors');
+  }
+
+  match = path.match(/^\/admin\/connectors\/([^/]+)\/edit$/);
+  if (match && method === 'GET') {
+    return sendHtml(res, 200, marketConnectorFormPage({ user, values: admin.getConnector(idFrom(match)) }));
+  }
+  if (match && method === 'POST') {
+    const form = await readForm(req);
+    verifyCsrf(form, user);
+    admin.updateConnector(idFrom(match), {
+      name: form.name,
+      category: form.category,
+      description: form.description,
+      icon: form.icon,
+      packageName: form.packageName,
+      version: form.version,
+      requiresAccount: checkbox(form, 'requiresAccount'),
+      policy: form.policy,
+      enabled: checkbox(form, 'enabled'),
+    });
+    return sendRedirect(res, '/admin/connectors');
+  }
+
+  match = path.match(/^\/admin\/connectors\/([^/]+)\/delete$/);
+  if (match && method === 'POST') {
+    verifyCsrf(await readForm(req), user);
+    admin.deleteConnector(idFrom(match));
+    return sendRedirect(res, '/admin/connectors');
   }
 
   return sendHtml(res, 404, '<h1>Not found</h1>');

@@ -127,6 +127,30 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 7,
+    up(db) {
+      db.exec(`
+        CREATE TABLE gateway_market_connectors (
+          id TEXT PRIMARY KEY,
+          slug TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          category TEXT NOT NULL DEFAULT '',
+          icon TEXT NOT NULL DEFAULT '',
+          package_name TEXT NOT NULL,
+          version TEXT NOT NULL,
+          requires_account INTEGER NOT NULL DEFAULT 1 CHECK (requires_account IN (0, 1)),
+          policy TEXT NOT NULL DEFAULT 'optional' CHECK (policy IN ('optional', 'required', 'blocked')),
+          enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX idx_gateway_market_connectors_visible
+          ON gateway_market_connectors(enabled, category, name);
+      `);
+    },
+  },
 ];
 
 /** Apply pending schema migrations in order. */

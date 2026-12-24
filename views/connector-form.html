@@ -1,0 +1,23 @@
+<h1>{{#if editing}}编辑连接器{{else}}新建连接器{{/if}}</h1>
+<form class="card" method="post" action="{{action}}">
+  <input type="hidden" name="_csrf" value="{{user.csrf}}">
+  <label for="slug">标识（slug）</label><input id="slug" name="slug" value="{{values.slug}}" {{#if editing}}readonly{{else}}required{{/if}} placeholder="例如 feishu">
+  <label for="name">名称</label><input id="name" name="name" value="{{values.name}}" required>
+  <label for="category">分类</label><input id="category" name="category" value="{{values.category}}" placeholder="例如 办公协作">
+  <label for="description">描述</label><input id="description" name="description" value="{{values.description}}">
+  <label for="icon">图标</label><input id="icon" name="icon" value="{{values.icon}}" placeholder="图标标识或 URL">
+  <label for="packageName">插件包名</label><input id="packageName" name="packageName" value="{{values.packageName}}" required placeholder="例如 @deepseek-ai/dsh-feishu">
+  <label for="version">插件版本</label><input id="version" name="version" value="{{values.version}}" required placeholder="例如 0.3.0-rc.4">
+  <label for="policy">下发策略</label>
+  <select id="policy" name="policy">
+    <option value="optional" {{#if policyOptional}}selected{{/if}}>可选（用户自行安装）</option>
+    <option value="required" {{#if policyRequired}}selected{{/if}}>必装（后台自动安装）</option>
+    <option value="blocked" {{#if policyBlocked}}selected{{/if}}>禁用（强制停用）</option>
+  </select>
+  <label><input type="checkbox" name="requiresAccount" {{#if values.requiresAccount}}checked{{/if}}> 需要连接账号</label>
+  <label><input type="checkbox" name="enabled" {{#if values.enabled}}checked{{/if}}> 在企业目录中启用</label>
+  <div class="actions form-actions">
+    <button type="submit">保存</button>
+    <a href="/admin/connectors"><button type="button" class="secondary">取消</button></a>
+  </div>
+</form>

@@ -91,3 +91,20 @@ export function presentExpert(expert, includeDefinition = true) {
     updatedAt: expert.updatedAt,
   };
 }
+
+/** Public market skill metadata; the bundle is served separately. */
+export function presentMarketSkill(skill) {
+  return {
+    id: skill.id,
+    slug: skill.slug,
+    name: skill.name,
+    description: skill.description,
+    category: skill.category,
+    builtin: skill.builtin,
+    enabled: skill.enabled,
+    version: skill.version,
+    checksum: skill.checksum,
+    createdAt: skill.createdAt,
+    updatedAt: skill.updatedAt,
+  };
+}

@@ -5,8 +5,11 @@ import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { strToU8, zipSync } from 'fflate';
 
 import { loadConfig } from '../src/config.js';
+import { openDatabase } from '../src/db/database.js';
+import { applyMigrations } from '../src/db/migrations.js';
 
 const serverPath = fileURLToPath(new URL('../src/server.js', import.meta.url));
 const rootDir = mkdtempSync(join(tmpdir(), 'hoshi-gateway-smoke-'));
@@ -85,7 +88,7 @@ async function stopServer() {
 }
 
 async function request(path, options = {}) {
-  const { method = 'GET', token, body, form, cookie, redirect = 'follow' } = options;
+  const { method = 'GET', token, body, form, multipart, cookie, redirect = 'follow' } = options;
   const headers = {};
   let payload;
   if (body !== undefined) {
@@ -96,6 +99,7 @@ async function request(path, options = {}) {
     headers['content-type'] = 'application/x-www-form-urlencoded';
     payload = new URLSearchParams(form).toString();
   }
+  if (multipart !== undefined) payload = multipart;
   if (token) headers.authorization = `Bearer ${token}`;
   if (cookie) headers.cookie = cookie;
 
@@ -115,6 +119,30 @@ async function request(path, options = {}) {
 }
 
 try {
+  const compatibleDb = new DatabaseSync(':memory:');
+  compatibleDb.exec(`
+    CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+    INSERT INTO schema_migrations(version, applied_at) VALUES (5, 0);
+  `);
+  applyMigrations(compatibleDb);
+  assert.equal(compatibleDb.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 6);
+  assert.equal(
+    compatibleDb.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'gateway_market_skills'").get().n,
+    1,
+  );
+  compatibleDb.close();
+
+  const unsupportedDb = new DatabaseSync(':memory:');
+  unsupportedDb.exec(`
+    CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+    INSERT INTO schema_migrations(version, applied_at) VALUES (7, 0);
+  `);
+  assert.throws(
+    () => applyMigrations(unsupportedDb),
+    /Database schema version 7 is newer than gateway version 6/,
+  );
+  unsupportedDb.close();
+
   await startServer();
 
   const root = await request('/', { redirect: 'manual' });
@@ -372,6 +400,171 @@ try {
   });
   assert.deepEqual(uiLoginAlice.body.providers[0].models, ['deepseek-chat', 'deepseek-v4']);
 
+  // --- Market skills: versioned bundles, access control, and admin UI ---
+  const unauthSkills = await request('/api/v0/client/skills');
+  assert.equal(unauthSkills.status, 401);
+
+  const skillMarkdown = '---\nname: meeting-notes\ndescription: Turn meeting transcripts into concise notes.\n---\n\nSummarize decisions and actions.';
+  const createdMarketSkill = await request('/api/v1/admin/skills', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      slug: 'meeting-notes',
+      name: 'Meeting notes',
+      description: 'Turn meeting transcripts into concise notes.',
+      category: 'productivity',
+      builtin: true,
+      version: '1.0.0',
+      files: { 'SKILL.md': skillMarkdown, 'references/format.md': 'Format examples.' },
+    },
+  });
+  assert.equal(createdMarketSkill.status, 201);
+  assert.equal(createdMarketSkill.body.skill.builtin, true);
+  assert.equal(createdMarketSkill.body.skill.version, '1.0.0');
+  assert.match(createdMarketSkill.body.skill.checksum, /^[a-f0-9]{64}$/u);
+
+  const aliceMarketSkills = await request('/api/v0/client/skills', { token: uiLoginAlice.body.token });
+  assert.equal(aliceMarketSkills.status, 200);
+  assert.equal(aliceMarketSkills.body.skills.length, 1);
+  assert.equal(aliceMarketSkills.body.skills[0].slug, 'meeting-notes');
+  assert.equal(aliceMarketSkills.body.skills[0].files, undefined);
+  const marketBundle = await request('/api/v0/client/skills/meeting-notes', { token: uiLoginAlice.body.token });
+  assert.equal(marketBundle.status, 200);
+  assert.equal(marketBundle.body.skill.files['SKILL.md'], skillMarkdown);
+  assert.equal(marketBundle.body.skill.files['references/format.md'], 'Format examples.');
+
+  const duplicateSkill = await request('/api/v1/admin/skills', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      slug: 'meeting-notes', name: 'Duplicate', version: '1.0.0',
+      files: { 'SKILL.md': skillMarkdown },
+    },
+  });
+  assert.equal(duplicateSkill.status, 409);
+  const unsafeSkill = await request('/api/v1/admin/skills', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      slug: 'unsafe', name: 'Unsafe', version: '1.0.0',
+      files: { 'SKILL.md': skillMarkdown, '../escape.md': 'not allowed' },
+    },
+  });
+  assert.equal(unsafeSkill.status, 400);
+  const invalidSkillVersion = await request('/api/v1/admin/skills', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      slug: 'invalid-version', name: 'Invalid version', version: '1.0.0-01',
+      files: { 'SKILL.md': skillMarkdown },
+    },
+  });
+  assert.equal(invalidSkillVersion.status, 400);
+
+  const publishedSkill = await request('/api/v1/admin/skills/meeting-notes', {
+    method: 'PATCH',
+    token: adminToken,
+    body: {
+      version: '1.1.0',
+      files: { 'SKILL.md': `${skillMarkdown}\n\nPrefer short headings.` },
+    },
+  });
+  assert.equal(publishedSkill.status, 200);
+  assert.equal(publishedSkill.body.skill.version, '1.1.0');
+  const duplicateVersion = await request('/api/v1/admin/skills/meeting-notes', {
+    method: 'PATCH',
+    token: adminToken,
+    body: { version: '1.1.0', files: { 'SKILL.md': skillMarkdown } },
+  });
+  assert.equal(duplicateVersion.status, 409);
+  const latestBundle = await request('/api/v0/client/skills/meeting-notes', { token: uiLoginAlice.body.token });
+  assert.equal(latestBundle.body.skill.version, '1.1.0');
+  assert.match(latestBundle.body.skill.files['SKILL.md'], /Prefer short headings/);
+
+  const skillsUi = await request('/admin/skills', { cookie });
+  assert.equal(skillsUi.status, 200);
+  assert.match(skillsUi.body, /技能市场/);
+  assert.match(skillsUi.body, /meeting-notes/);
+  const skillForm = await request('/admin/skills/new', { cookie });
+  assert.match(skillForm.body, /enctype="multipart\/form-data"/);
+  assert.match(skillForm.body, /type="file" accept="\.zip,application\/zip"/);
+  assert.doesNotMatch(skillForm.body, /skillMarkdown|extraFilesJson/);
+  const skillCsrf = skillForm.body.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  assert.ok(skillCsrf);
+  const uiSkillArchive = new FormData();
+  uiSkillArchive.append('_csrf', skillCsrf);
+  uiSkillArchive.append('slug', 'ui-skill');
+  uiSkillArchive.append('name', 'UI Skill');
+  uiSkillArchive.append('category', 'testing');
+  uiSkillArchive.append('description', 'Created from the admin UI.');
+  uiSkillArchive.append('version', '1.0.0');
+  uiSkillArchive.append('enabled', 'on');
+  uiSkillArchive.append('archive', new Blob([zipSync({
+    'ui-skill/SKILL.md': strToU8('---\nname: ui-skill\ndescription: UI test skill.\n---\n\nTest body.'),
+    'ui-skill/scripts/run.sh': strToU8('#!/bin/sh\necho test\n'),
+    'ui-skill/assets/sample.bin': new Uint8Array([0x00, 0xff, 0x01]),
+  })]), 'ui-skill.zip');
+  const uiCreateSkill = await request('/admin/skills', {
+    method: 'POST',
+    cookie,
+    multipart: uiSkillArchive,
+    redirect: 'manual',
+  });
+  assert.equal(uiCreateSkill.status, 303);
+  const uiSkillBundle = await request('/api/v0/client/skills/ui-skill', { token: uiLoginAlice.body.token });
+  assert.equal(uiSkillBundle.body.skill.files['SKILL.md'], '---\nname: ui-skill\ndescription: UI test skill.\n---\n\nTest body.');
+  assert.equal(uiSkillBundle.body.skill.files['scripts/run.sh'], '#!/bin/sh\necho test\n');
+  assert.deepEqual(uiSkillBundle.body.skill.files['assets/sample.bin'], {
+    encoding: 'base64',
+    content: 'AP8B',
+  });
+
+  const editForm = await request('/admin/skills/ui-skill/edit', { cookie });
+  const skillEditCsrf = editForm.body.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  const metadataOnlyEdit = new FormData();
+  metadataOnlyEdit.append('_csrf', skillEditCsrf);
+  metadataOnlyEdit.append('name', 'UI Skill Updated');
+  metadataOnlyEdit.append('category', 'testing');
+  metadataOnlyEdit.append('description', 'Updated metadata without replacing the archive.');
+  metadataOnlyEdit.append('version', '1.0.0');
+  metadataOnlyEdit.append('enabled', 'on');
+  const editedSkill = await request('/admin/skills/ui-skill/edit', {
+    method: 'POST',
+    cookie,
+    multipart: metadataOnlyEdit,
+    redirect: 'manual',
+  });
+  assert.equal(editedSkill.status, 303);
+  const updatedMetadata = await request('/api/v0/client/skills/ui-skill', { token: uiLoginAlice.body.token });
+  assert.equal(updatedMetadata.body.skill.name, 'UI Skill Updated');
+  assert.equal(updatedMetadata.body.skill.version, '1.0.0');
+
+  const missingVersionArchive = new FormData();
+  missingVersionArchive.append('_csrf', skillEditCsrf);
+  missingVersionArchive.append('name', 'UI Skill Updated');
+  missingVersionArchive.append('category', 'testing');
+  missingVersionArchive.append('description', 'Updated metadata without replacing the archive.');
+  missingVersionArchive.append('version', '1.1.0');
+  missingVersionArchive.append('enabled', 'on');
+  const versionWithoutArchive = await request('/admin/skills/ui-skill/edit', {
+    method: 'POST',
+    cookie,
+    multipart: missingVersionArchive,
+  });
+  assert.equal(versionWithoutArchive.status, 400);
+
+  const unsafeArchiveForm = new FormData();
+  unsafeArchiveForm.append('_csrf', skillCsrf);
+  unsafeArchiveForm.append('archive', new Blob([zipSync({
+    '../escape.md': strToU8('not allowed'),
+  })]), 'unsafe.zip');
+  const unsafeArchiveUpload = await request('/admin/skills', {
+    method: 'POST',
+    cookie,
+    multipart: unsafeArchiveForm,
+  });
+  assert.equal(unsafeArchiveUpload.status, 400);
+
   // A database created before the models column existed migrates and reads as an empty list.
   const legacyRoot = mkdtempSync(join(tmpdir(), 'hoshi-gateway-legacy-'));
   try {
@@ -388,12 +581,11 @@ try {
       INSERT INTO providers VALUES ('prv_legacy', 'Legacy', 'deepseek', 'https://api.deepseek.com', '', 1, 0, 0);
     `);
     legacyDb.close();
-    const { openDatabase } = await import('../src/db/database.js');
     const { createProvidersRepository } = await import('../src/repositories/providers.js');
     const migrated = openDatabase({ dataDir: legacyData, databaseFile: 'gateway.sqlite' });
     try {
       assert.deepEqual(createProvidersRepository(migrated).findById('prv_legacy').models, []);
-      assert.equal(migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 4);
+      assert.equal(migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 6);
     } finally {
       migrated.close();
     }

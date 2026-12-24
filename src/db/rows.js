@@ -92,6 +92,24 @@ export function mapExpert(row) {
   };
 }
 
+/** Map a market skill row to its public metadata. */
+export function mapMarketSkill(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    description: row.description,
+    category: row.category,
+    builtin: Boolean(row.builtin),
+    enabled: Boolean(row.enabled),
+    version: row.latest_version,
+    checksum: row.checksum,
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+  };
+}
+
 /** Map a tokens row to the internal token record. */
 export function mapToken(row) {
   if (!row) return null;

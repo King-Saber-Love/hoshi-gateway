@@ -121,6 +121,30 @@ Authorization: Bearer <token>
 - token 明文只在登录响应中返回一次。数据库只保存它的 SHA-256 摘要。
 - 没有 refresh token，也没有 OIDC 或 SAML。到期后需要重新提交用户名和密码。
 
+### 4.5 Gateway Skill 市场
+
+Hoshi Desktop 登录后使用同一 bearer token 调用市场接口；登录响应本身不携带 Skill bundle。
+
+```http
+GET /api/v0/client/skills
+Authorization: Bearer <token>
+```
+
+目录只返回已启用技能的元数据，包括 `slug`、`version`、`builtin` 和 `checksum`，不含正文。安装或更新时读取当前 bundle：
+
+```http
+GET /api/v0/client/skills/meeting-notes
+Authorization: Bearer <token>
+```
+
+响应中的 `skill.files` 是从相对文件路径到内容的对象，必须包含根目录 UTF-8 文本 `SKILL.md`。UTF-8 文件以字符串返回；二进制文件使用 `{ "encoding": "base64", "content": "..." }`。Bundle 最大 50 MiB、最多 256 个文件；路径必须是安全的相对路径。同一版本内容不可变，发布更新必须递增语义版本号。
+
+Desktop 将 Gateway 管理的技能写入 `$DSH_HOME/skills/<slug>/`，由 Harness 原生 `skill-filesystem` watcher 发现。登录时自动安装内置技能，并更新已安装的 Gateway 技能；普通市场技能须由用户主动安装。若目标目录存在未托管的同名 Skill，或托管文件被本地修改，Desktop 不覆盖它们并报告冲突。
+
+其他第三方 Skill 只要由用户放入 Harness 用户级目录，就会由原生发现机制加载，并显示在「我的技能」中；不会因此上传到 Gateway。工作区级 Skill 继续由 Harness 正常使用，但不纳入 Hoshi 管理页。
+
+市场不可用或本地冲突不会阻止 Desktop 登录；错误会记录在 Host 日志并显示于技能页面。
+
 ## 5. 登录响应
 
 ```json

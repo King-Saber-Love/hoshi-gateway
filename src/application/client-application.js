@@ -1,4 +1,4 @@
-import { presentExpert } from '../presenters.js';
+import { presentExpert, presentMarketSkill } from '../presenters.js';
 
 /** Client use cases exposed to HTTP adapters. */
 export function createClientApplication({ client, experts }) {
@@ -39,5 +39,18 @@ export function createClientApplication({ client, experts }) {
     experts.remove(actor, id);
   }
 
-  return { login, identity, logout, contract, listExperts, getExpert, createExpert, updateExpert, deleteExpert };
+  function listMarketSkills() {
+    return client.marketSkills.list({ enabledOnly: true }).map(presentMarketSkill);
+  }
+
+  function getMarketSkill(slug) {
+    const skill = client.marketSkills.getBundle(slug);
+    return { ...presentMarketSkill(skill), files: skill.files, publishedAt: skill.publishedAt };
+  }
+
+  return {
+    login, identity, logout, contract,
+    listExperts, getExpert, createExpert, updateExpert, deleteExpert,
+    listMarketSkills, getMarketSkill,
+  };
 }

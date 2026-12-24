@@ -1,6 +1,16 @@
 import { createHash } from 'node:crypto';
 
-import { HttpError, clearCookie, getCookie, readForm, sendHtml, sendRedirect, setCookie } from '../http.js';
+import {
+  HttpError,
+  clearCookie,
+  getCookie,
+  readForm,
+  readMultipartForm,
+  sendHtml,
+  sendRedirect,
+  setCookie,
+} from '../http.js';
+import { extractSkillArchive } from '../domain/market-skills.js';
 import {
   dashboardPage,
   expertFormPage,
@@ -8,6 +18,8 @@ import {
   keyFormPage,
   keysPage,
   loginPage,
+  marketSkillFormPage,
+  marketSkillsPage,
   pluginFormPage,
   pluginsPage,
   providerFormPage,
@@ -60,6 +72,14 @@ function checkbox(form, field, fallback = false) {
 function modelsFromText(value) {
   if (typeof value !== 'string') return [];
   return value.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+}
+
+function filesFromArchive(archive) {
+  if (!archive) throw new HttpError(400, 'invalid_skill_archive', '请选择技能 ZIP 压缩包');
+  if (!archive.filename.toLocaleLowerCase('en-US').endsWith('.zip')) {
+    throw new HttpError(400, 'invalid_skill_archive', '技能文件必须是 .zip 压缩包');
+  }
+  return extractSkillArchive(archive.buffer);
 }
 
 function idFrom(match) {
@@ -320,6 +340,67 @@ export async function handleUi(req, res, context, path, method) {
     verifyCsrf(await readForm(req), user);
     admin.deleteExpert(idFrom(match));
     return sendRedirect(res, '/admin/experts');
+  }
+
+  if (path === '/admin/skills' && method === 'GET') {
+    return sendHtml(res, 200, marketSkillsPage({ user, skills: admin.listSkills() }));
+  }
+  if (path === '/admin/skills/new' && method === 'GET') {
+    return sendHtml(res, 200, marketSkillFormPage({
+      user,
+      values: { version: '1.0.0', enabled: true, builtin: false },
+    }));
+  }
+  if (path === '/admin/skills' && method === 'POST') {
+    const { fields: form, archive } = await readMultipartForm(req);
+    verifyCsrf(form, user);
+    admin.createSkill({
+      slug: form.slug,
+      name: form.name,
+      category: form.category,
+      description: form.description,
+      version: form.version,
+      files: filesFromArchive(archive),
+      builtin: checkbox(form, 'builtin'),
+      enabled: checkbox(form, 'enabled', true),
+    });
+    return sendRedirect(res, '/admin/skills');
+  }
+
+  match = path.match(/^\/admin\/skills\/([^/]+)\/edit$/);
+  if (match && method === 'GET') {
+    const values = Object.fromEntries(
+      Object.entries(admin.getSkill(idFrom(match))).filter(([key]) => key !== 'files'),
+    );
+    return sendHtml(res, 200, marketSkillFormPage({ user, values }));
+  }
+  if (match && method === 'POST') {
+    const { fields: form, archive } = await readMultipartForm(req);
+    verifyCsrf(form, user);
+    const slug = idFrom(match);
+    const current = admin.getSkill(slug);
+    const patch = {
+      name: form.name,
+      category: form.category,
+      description: form.description,
+      builtin: checkbox(form, 'builtin'),
+      enabled: checkbox(form, 'enabled'),
+    };
+    if (form.version !== current.version) {
+      patch.version = form.version;
+      patch.files = filesFromArchive(archive);
+    } else if (archive) {
+      throw new HttpError(409, 'skill_version_not_newer', '修改技能内容时必须发布新版本');
+    }
+    admin.updateSkill(slug, patch);
+    return sendRedirect(res, '/admin/skills');
+  }
+
+  match = path.match(/^\/admin\/skills\/([^/]+)\/delete$/);
+  if (match && method === 'POST') {
+    verifyCsrf(await readForm(req), user);
+    admin.deleteSkill(idFrom(match));
+    return sendRedirect(res, '/admin/skills');
   }
 
   return sendHtml(res, 404, '<h1>Not found</h1>');

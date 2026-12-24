@@ -2,6 +2,8 @@ import { readJson, sendJson, sendNoContent } from '../http.js';
 import { pickPatch, requiredString, validateRole } from '../validation.js';
 import { requireAdmin } from './auth.js';
 
+const MAX_SKILL_REQUEST_BYTES = 70 * 1024 * 1024;
+
 function idFrom(match) {
   return decodeURIComponent(match[1]);
 }
@@ -149,6 +151,27 @@ export async function handleAdmin(req, res, context, url, path, method) {
   }
   if (match && method === 'DELETE') {
     admin.deleteExpert(idFrom(match));
+    return sendNoContent(res);
+  }
+
+  if (path === '/api/v1/admin/skills' && method === 'GET') {
+    return sendJson(res, 200, { skills: admin.listSkills() });
+  }
+  if (path === '/api/v1/admin/skills' && method === 'POST') {
+    const body = await readJson(req, { maxBytes: MAX_SKILL_REQUEST_BYTES });
+    return sendJson(res, 201, { skill: admin.createSkill(body) });
+  }
+
+  match = path.match(/^\/api\/v1\/admin\/skills\/([^/]+)$/);
+  if (match && method === 'GET') {
+    return sendJson(res, 200, { skill: admin.getSkill(idFrom(match)) });
+  }
+  if (match && method === 'PATCH') {
+    const body = await readJson(req, { maxBytes: MAX_SKILL_REQUEST_BYTES });
+    return sendJson(res, 200, { skill: admin.updateSkill(idFrom(match), body) });
+  }
+  if (match && method === 'DELETE') {
+    admin.deleteSkill(idFrom(match));
     return sendNoContent(res);
   }
 

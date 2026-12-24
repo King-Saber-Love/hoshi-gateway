@@ -10,6 +10,10 @@
     "smoke": "node tests/smoke.mjs",
     "test": "node tests/smoke.mjs"
   },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "fflate": "^0.8.2"
+  },
   "engines": {
     "node": ">=22.5.0"
   }

@@ -98,6 +98,35 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 6,
+    up(db) {
+      db.exec(`
+        CREATE TABLE gateway_market_skills (
+          id TEXT PRIMARY KEY,
+          slug TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          category TEXT NOT NULL DEFAULT '',
+          builtin INTEGER NOT NULL CHECK (builtin IN (0, 1)),
+          enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+          latest_version TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE TABLE gateway_market_skill_versions (
+          skill_id TEXT NOT NULL REFERENCES gateway_market_skills(id) ON DELETE CASCADE,
+          version TEXT NOT NULL,
+          files_json TEXT NOT NULL,
+          checksum TEXT NOT NULL,
+          published_at INTEGER NOT NULL,
+          PRIMARY KEY (skill_id, version)
+        );
+        CREATE INDEX idx_gateway_market_skills_visible
+          ON gateway_market_skills(enabled, builtin, category, name);
+      `);
+    },
+  },
 ];
 
 /** Apply pending schema migrations in order. */

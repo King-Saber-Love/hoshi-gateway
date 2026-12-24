@@ -1,4 +1,6 @@
-import { presentExpert, presentKey, presentPlugin, presentProvider, presentUser } from '../presenters.js';
+import {
+  presentExpert, presentKey, presentMarketSkill, presentPlugin, presentProvider, presentUser,
+} from '../presenters.js';
 
 /** Administrator use cases returning DTOs only. */
 export function createAdminApplication({ services, encryptionKey, configPath }) {
@@ -11,6 +13,7 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
         keys: services.keys.list().length,
         plugins: services.plugins.list().length,
         experts: services.experts.listAll().length,
+        skills: services.marketSkills.count(),
       },
     };
   }
@@ -117,6 +120,27 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
     services.experts.remove(adminActor, id, { allowSystem: true });
   }
 
+  function listSkills() {
+    return services.marketSkills.list().map(presentMarketSkill);
+  }
+
+  function getSkill(slug) {
+    const skill = services.marketSkills.getBundle(slug, { includeDisabled: true });
+    return { ...presentMarketSkill(skill), files: skill.files };
+  }
+
+  function createSkill(input) {
+    return presentMarketSkill(services.marketSkills.create(input));
+  }
+
+  function updateSkill(slug, patch) {
+    return presentMarketSkill(services.marketSkills.update(slug, patch));
+  }
+
+  function deleteSkill(slug) {
+    services.marketSkills.remove(slug);
+  }
+
   return {
     dashboard,
     listUsers,
@@ -144,5 +168,10 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
     createExpert,
     updateExpert,
     deleteExpert,
+    listSkills,
+    getSkill,
+    createSkill,
+    updateSkill,
+    deleteSkill,
   };
 }

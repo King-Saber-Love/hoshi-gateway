@@ -1,0 +1,30 @@
+<h1>技能市场</h1>
+<div class="card">
+  <p class="muted">管理 Gateway 发布的技能版本。内置技能会在 Desktop 登录时自动安装或更新；其他技能由用户选择安装。</p>
+  <a href="/admin/skills/new"><button type="button">新建技能</button></a>
+</div>
+<table>
+  <thead><tr><th>技能</th><th>分类</th><th>版本</th><th>类型</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>
+    {{#each skills}}
+    <tr>
+      <td><strong>{{name}}</strong><br><span class="muted">{{slug}} · {{description}}</span></td>
+      <td>{{category}}</td>
+      <td>{{version}}</td>
+      <td>{{builtinLabel}}</td>
+      <td>{{statusLabel}}</td>
+      <td>
+        <div class="actions">
+          <a href="/admin/skills/{{slug}}/edit">编辑 / 发布新版本</a>
+          <form class="inline" method="post" action="/admin/skills/{{slug}}/delete">
+            <input type="hidden" name="_csrf" value="{{user.csrf}}">
+            <button type="submit" class="danger">删除</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="6">暂无技能</td></tr>
+    {{/each}}
+  </tbody>
+</table>

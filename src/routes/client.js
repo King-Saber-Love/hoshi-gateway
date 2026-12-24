@@ -65,5 +65,18 @@ export async function handleClient(req, res, context, path, method) {
       }
     }
   }
+  if (path === '/api/v0/client/skills') {
+    requireSession(req, context);
+    if (method === 'GET') {
+      sendJson(res, 200, { skills: context.application.client.listMarketSkills() });
+      return true;
+    }
+  }
+  const skillMatch = path.match(/^\/api\/v0\/client\/skills\/([^/]+)$/);
+  if (skillMatch && method === 'GET') {
+    requireSession(req, context);
+    sendJson(res, 200, { skill: context.application.client.getMarketSkill(decodeURIComponent(skillMatch[1])) });
+    return true;
+  }
   return false;
 }

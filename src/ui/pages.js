@@ -17,6 +17,31 @@ export function dashboardPage({ user, counts, configPath }) {
   return renderView('dashboard', { title: '总览', user, counts, configPath });
 }
 
+/** Build the market skill list page. */
+export function marketSkillsPage({ user, skills }) {
+  return renderView('skills', {
+    title: '技能市场',
+    user,
+    skills: skills.map((skill) => ({
+      ...skill,
+      builtinLabel: skill.builtin ? '内置' : '市场',
+      statusLabel: skill.enabled ? '启用' : '停用',
+    })),
+  });
+}
+
+/** Build the market skill create/edit page. */
+export function marketSkillFormPage({ user, values = {} }) {
+  const editing = Boolean(values.slug);
+  return renderView('skill-form', {
+    title: editing ? '编辑技能' : '新建技能',
+    user,
+    values,
+    editing,
+    action: editing ? `/admin/skills/${encodeURIComponent(values.slug)}/edit` : '/admin/skills',
+  });
+}
+
 /** Build the users list HTML. */
 export function usersPage({ user, users }) {
   return renderView('users', {

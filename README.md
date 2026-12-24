@@ -1,8 +1,8 @@
 # hoshi-gateway
 
-Hoshi Harness 的企业网关。管理员在这里维护用户、模型供应商、分配给用户的供应商密钥，以及插件元数据。客户端用用户名和密码登录后，网关下发该用户可用的供应商、密钥和模型列表。
+Hoshi Harness 的企业网关。管理员在这里维护用户、模型供应商、分配给用户的供应商密钥、插件元数据，以及带版本的 Skill 市场。客户端用用户名和密码登录后，网关下发该用户可用的供应商、密钥和模型列表。
 
-网关不代理模型请求，也不下载插件包。客户端拿到 `baseUrl` 和 `apiKey` 后，直接请求对应的模型供应商。
+网关不代理模型请求，也不下载插件包。客户端拿到 `baseUrl` 和 `apiKey` 后，直接请求对应的模型供应商。Skill 市场只托管管理员发布的文本文件 bundle，由 Hoshi Desktop Host 显式安装到 Harness 用户级 Skill 目录。
 
 客户端字段说明见 [docs/client-integration.md](docs/client-integration.md)。
 
@@ -93,6 +93,7 @@ npm run dev
 2. 在「供应商」里创建模型供应商，填写名称、类型、`baseUrl`，并维护模型列表。模型列表每行一个模型 ID。
 3. 在「密钥」里把某个供应商的 API key 分配给指定用户。一个用户可以在同一供应商下有多把密钥。
 4. 如需下发插件目录，在「插件」里登记插件元数据。
+5. 在「技能市场」创建技能并发布版本；标记为「内置」的技能会在 Hoshi Desktop 登录 Gateway 时自动安装和更新，其他技能由用户在 Desktop 中选择安装。
 
 客户端登录只会拿到同时满足这些条件的供应商：
 
@@ -119,6 +120,8 @@ npm run dev
 | POST | `/api/v0/client/login` | 用户名和密码登录，返回 token、用户、供应商、密钥和插件 |
 | GET | `/api/v0/client/me` | 用 bearer token 查看当前用户和 token 过期时间，不返回供应商 |
 | GET | `/api/v0/client/contract` | 返回 `{ "product": "hoshi-gateway", "authProtocol": "/api/v0/client" }` |
+| GET | `/api/v0/client/skills` | 登录后获取已启用的市场 Skill 元数据，不含正文 |
+| GET | `/api/v0/client/skills/:slug` | 登录后获取当前版本元数据和 `files` bundle |
 | POST | `/api/v0/client/logout` | 立即撤销当前 token |
 | GET | `/healthz` | 返回 `{ "ok": true }` |
 
@@ -129,6 +132,12 @@ npm run dev
 ```
 
 登录成功后，响应包含 `providers[].models` 和 `providers[].keys[].apiKey`。完整密钥只在登录响应中出现，不要写入日志。
+
+技能目录不放在登录响应中。Desktop 登录后会单独读取市场目录并按策略同步内置技能和已安装技能。
+
+技能包的 `SKILL.md` 放在 bundle 根目录；可附加 `references/` 等相对路径文本文件。每个版本不可覆盖，发布新版本必须使用更高的语义版本号。Gateway 和 Host 会拒绝路径穿越、Windows 保留文件名、同名大小写冲突及超过 50 MiB 的 bundle。管理员页面可编辑 `SKILL.md` 和 JSON 附加文本文件；API 同样接受 `files` 对象。
+
+市场暂时不可用或同步发生冲突时，Desktop 登录仍会成功；本地已有技能保持可用，技能页面会显示市场或同步错误。
 
 `GET /api/v0/client/me` 需要：
 
@@ -164,6 +173,33 @@ Authorization: Bearer <token>
 | GET | `/api/v1/admin/plugins/:id` | 获取插件 |
 | PATCH | `/api/v1/admin/plugins/:id` | 更新插件 |
 | DELETE | `/api/v1/admin/plugins/:id` | 删除插件 |
+| GET | `/api/v1/admin/skills` | 查看全部市场技能，包括停用项 |
+| POST | `/api/v1/admin/skills` | 创建技能并发布首个版本 |
+| GET | `/api/v1/admin/skills/:slug` | 查看技能元数据和当前版本文件 |
+| PATCH | `/api/v1/admin/skills/:slug` | 修改元数据，或同时发布更高版本 |
+| DELETE | `/api/v1/admin/skills/:slug` | 删除技能及其版本历史 |
+
+创建技能的请求示例：
+
+```json
+{
+  "slug": "meeting-notes",
+  "name": "Meeting notes",
+  "description": "Turn transcripts into concise notes.",
+  "category": "productivity",
+  "builtin": false,
+  "enabled": true,
+  "version": "1.0.0",
+  "files": {
+    "SKILL.md": "---\nname: meeting-notes\ndescription: Turn transcripts into concise notes.\n---\n\nSummarize decisions and actions.",
+    "references/format.md": "Formatting guidance."
+  }
+}
+```
+
+更新时通过 `PATCH /api/v1/admin/skills/:slug` 传入更高的 `version` 和完整的新 `files`。同一个版本不可覆盖。用户级第三方 Skill 仍由 Harness 原生文件系统提供方发现，不会自动上传到 Gateway；工作区级 Skill 不纳入 Hoshi 管理页。
+
+管理页面创建技能时填写元数据并上传 ZIP。压缩包可直接包含 `SKILL.md`，也可包含一个顶层技能目录；Gateway 会校验并解包后发布版本。压缩包和解压后的文件总量上限均为 50 MiB，最多 256 个文件，必须包含根目录 `SKILL.md`。
 
 `models` 是字符串数组。每一项会去掉首尾空白，重复项保留第一次出现的顺序。不是数组，或其中有空字符串、非字符串时，返回 `400 invalid_request`。创建时省略 `models` 会保存 `[]`。更新时省略 `models` 会保留原列表，传入 `[]` 会清空。
 
@@ -189,8 +225,9 @@ src/
   validation.js          请求校验
   application/           给 HTTP 层使用的用例
   domain/provider-types.js
+  domain/market-skills.js
   db/                    SQLite 连接和迁移
-  repositories/          用户、供应商、密钥、插件、token
+  repositories/          用户、供应商、密钥、插件、技能、token
   services/              业务逻辑
   routes/                认证、客户端、管理 API、管理后台
   ui/                    后台页面的视图模型
@@ -204,7 +241,7 @@ data/                    运行后生成的数据库和密钥文件，不提交
 npm test
 ```
 
-冒烟测试会启动临时网关，覆盖管理接口、后台页面、登录下发和模型列表校验。
+冒烟测试会启动临时网关，覆盖管理接口、后台页面、登录下发、技能版本发布、bundle 校验和 v5 数据库升级。
 
 ## 安全
 

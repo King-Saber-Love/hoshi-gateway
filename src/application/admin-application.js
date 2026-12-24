@@ -1,4 +1,4 @@
-import { presentKey, presentPlugin, presentProvider, presentUser } from '../presenters.js';
+import { presentExpert, presentKey, presentPlugin, presentProvider, presentUser } from '../presenters.js';
 
 /** Administrator use cases returning DTOs only. */
 export function createAdminApplication({ services, encryptionKey, configPath }) {
@@ -10,6 +10,7 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
         providers: services.providers.list().length,
         keys: services.keys.list().length,
         plugins: services.plugins.list().length,
+        experts: services.experts.listAll().length,
       },
     };
   }
@@ -94,6 +95,28 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
     services.plugins.remove(id);
   }
 
+  const adminActor = { role: 'admin', id: '' };
+
+  function listExperts() {
+    return services.experts.listAll().map((item) => presentExpert(item));
+  }
+
+  function getExpert(id) {
+    return presentExpert(services.experts.get(adminActor, id));
+  }
+
+  function createExpert(input) {
+    return presentExpert(services.experts.create(adminActor, input, { allowOrigin: true }));
+  }
+
+  function updateExpert(id, patch) {
+    return presentExpert(services.experts.update(adminActor, id, patch, { allowSystem: true }));
+  }
+
+  function deleteExpert(id) {
+    services.experts.remove(adminActor, id, { allowSystem: true });
+  }
+
   return {
     dashboard,
     listUsers,
@@ -116,5 +139,10 @@ export function createAdminApplication({ services, encryptionKey, configPath }) 
     createPlugin,
     updatePlugin,
     deletePlugin,
+    listExperts,
+    getExpert,
+    createExpert,
+    updateExpert,
+    deleteExpert,
   };
 }

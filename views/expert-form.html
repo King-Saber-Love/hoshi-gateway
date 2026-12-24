@@ -1,0 +1,24 @@
+<h1>{{#if editing}}编辑专家{{else}}新建专家{{/if}}</h1>
+<form class="card" method="post" action="{{action}}">
+  <input type="hidden" name="_csrf" value="{{user.csrf}}">
+  <label for="name">专家名称</label><input id="name" name="name" value="{{values.name}}" required>
+  <label for="category">领域分类</label>
+  <select id="category" name="category">
+    {{#each categories}}
+    <option value="{{name}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+    {{/each}}
+  </select>
+  <label for="description">描述</label><input id="description" name="description" value="{{values.description}}">
+  <label for="origin">来源</label>
+  <select id="origin" name="origin">
+    <option value="system" {{#if systemSelected}}selected{{/if}}>系统</option>
+    <option value="personal" {{#if personalSelected}}selected{{/if}}>个人</option>
+  </select>
+  <label for="persona">人设提示词（persona）</label>
+  <textarea id="persona" name="persona" rows="10" required>{{values.personaText}}</textarea>
+  <label><input type="checkbox" name="enabled" {{#if values.enabled}}checked{{/if}}> 启用</label>
+  <div class="actions form-actions">
+    <button type="submit">保存</button>
+    <a href="/admin/experts"><button type="button" class="secondary">取消</button></a>
+  </div>
+</form>

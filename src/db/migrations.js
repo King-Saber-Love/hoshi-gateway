@@ -78,6 +78,26 @@ const MIGRATIONS = [
       db.exec(`ALTER TABLE providers ADD COLUMN models TEXT NOT NULL DEFAULT '[]'`);
     },
   },
+  {
+    version: 4,
+    up(db) {
+      db.exec(`
+        CREATE TABLE experts (
+          id TEXT PRIMARY KEY,
+          owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+          origin TEXT NOT NULL CHECK (origin IN ('system', 'personal')),
+          category TEXT NOT NULL,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          definition_json TEXT NOT NULL,
+          enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)) DEFAULT 1,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX idx_experts_visibility ON experts(origin, owner_user_id, category);
+      `);
+    },
+  },
 ];
 
 /** Apply pending schema migrations in order. */

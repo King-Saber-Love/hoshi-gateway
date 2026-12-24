@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { HttpError, clearCookie, getCookie, readForm, sendHtml, sendRedirect, setCookie } from '../http.js';
 import {
   dashboardPage,
+  expertFormPage,
+  expertsPage,
   keyFormPage,
   keysPage,
   loginPage,
@@ -269,6 +271,55 @@ export async function handleUi(req, res, context, path, method) {
     verifyCsrf(await readForm(req), user);
     admin.deletePlugin(idFrom(match));
     return sendRedirect(res, '/admin/plugins');
+  }
+
+  if (path === '/admin/experts' && method === 'GET') {
+    return sendHtml(res, 200, expertsPage({ user, experts: admin.listExperts() }));
+  }
+  if (path === '/admin/experts/new' && method === 'GET') {
+    return sendHtml(res, 200, expertFormPage({ user, values: { origin: 'system', enabled: true } }));
+  }
+  if (path === '/admin/experts' && method === 'POST') {
+    const form = await readForm(req);
+    verifyCsrf(form, user);
+    admin.createExpert({
+      name: form.name,
+      category: form.category,
+      description: form.description,
+      origin: form.origin,
+      definition: {
+        persona: form.persona ?? '',
+      },
+      enabled: checkbox(form, 'enabled', true),
+    });
+    return sendRedirect(res, '/admin/experts');
+  }
+
+  match = path.match(/^\/admin\/experts\/([^/]+)\/edit$/);
+  if (match && method === 'GET') {
+    return sendHtml(res, 200, expertFormPage({ user, values: admin.getExpert(idFrom(match)) }));
+  }
+  if (match && method === 'POST') {
+    const form = await readForm(req);
+    verifyCsrf(form, user);
+    admin.updateExpert(idFrom(match), {
+      name: form.name,
+      category: form.category,
+      description: form.description,
+      origin: form.origin,
+      definition: {
+        persona: form.persona ?? '',
+      },
+      enabled: checkbox(form, 'enabled'),
+    });
+    return sendRedirect(res, '/admin/experts');
+  }
+
+  match = path.match(/^\/admin\/experts\/([^/]+)\/delete$/);
+  if (match && method === 'POST') {
+    verifyCsrf(await readForm(req), user);
+    admin.deleteExpert(idFrom(match));
+    return sendRedirect(res, '/admin/experts');
   }
 
   return sendHtml(res, 404, '<h1>Not found</h1>');

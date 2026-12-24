@@ -1,3 +1,4 @@
+import { createExpertsRepository } from './experts.js';
 import { createKeysRepository } from './keys.js';
 import { createPluginsRepository } from './plugins.js';
 import { createProvidersRepository } from './providers.js';
@@ -11,6 +12,7 @@ export function createRepositories(db) {
     providers: createProvidersRepository(db),
     keys: createKeysRepository(db),
     plugins: createPluginsRepository(db),
+    experts: createExpertsRepository(db),
     tokens: createTokensRepository(db),
   };
 }

@@ -391,9 +391,12 @@ try {
     const { openDatabase } = await import('../src/db/database.js');
     const { createProvidersRepository } = await import('../src/repositories/providers.js');
     const migrated = openDatabase({ dataDir: legacyData, databaseFile: 'gateway.sqlite' });
-    assert.deepEqual(createProvidersRepository(migrated).findById('prv_legacy').models, []);
-    assert.equal(migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 3);
-    migrated.close();
+    try {
+      assert.deepEqual(createProvidersRepository(migrated).findById('prv_legacy').models, []);
+      assert.equal(migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 4);
+    } finally {
+      migrated.close();
+    }
   } finally {
     rmSync(legacyRoot, { recursive: true, force: true });
   }
@@ -433,6 +436,185 @@ try {
   assert.equal(existsSync(generatedConfigPath), true);
   assert.notEqual(generated.bootstrapAdmin.password, 'change-me');
   assert.ok(generated.bootstrapAdmin.password.length >= 20);
+
+  // --- Experts: system seed, visibility, CRUD, validation ---
+  const seeded = await request('/api/v0/client/experts', { token: aliceLogin.body.token });
+  assert.equal(seeded.status, 200);
+  assert.ok(seeded.body.experts.length >= 3);
+  assert.ok(seeded.body.experts.every((item) => item.origin === 'system'));
+  assert.ok(seeded.body.experts.every((item) => item.definition === undefined));
+
+  const systemDetail = await request(`/api/v0/client/experts/${seeded.body.experts[0].id}`, {
+    token: aliceLogin.body.token,
+  });
+  assert.equal(systemDetail.status, 200);
+  assert.ok(typeof systemDetail.body.expert.definition.persona === 'string');
+  assert.ok(systemDetail.body.expert.definition.persona.length > 0);
+
+  const categorized = await request('/api/v0/client/experts?category=' + encodeURIComponent('研发'), {
+    token: aliceLogin.body.token,
+  });
+  assert.equal(categorized.status, 200);
+  assert.ok(categorized.body.experts.every((item) => item.category === '研发'));
+  assert.equal(categorized.body.experts.length, 1);
+
+  const spoofedOrigin = await request('/api/v0/client/experts', {
+    method: 'POST',
+    token: aliceLogin.body.token,
+    body: {
+      name: 'Fake System',
+      category: '研发',
+      origin: 'system',
+      definition: { persona: 'I am fake system' },
+    },
+  });
+  assert.equal(spoofedOrigin.status, 201);
+  assert.equal(spoofedOrigin.body.expert.origin, 'personal');
+  assert.equal(spoofedOrigin.body.expert.ownerUserId, aliceId);
+  const aliceExpertId = spoofedOrigin.body.expert.id;
+
+  const badExpertCategory = await request('/api/v0/client/experts', {
+    method: 'POST',
+    token: aliceLogin.body.token,
+    body: { name: 'Bad', category: '不存在的领域', definition: { persona: 'x' } },
+  });
+  assert.equal(badExpertCategory.status, 400);
+  assert.equal(badExpertCategory.body.error, 'invalid_request');
+
+  const badExpertDefinition = await request('/api/v0/client/experts', {
+    method: 'POST',
+    token: aliceLogin.body.token,
+    body: { name: 'Bad', category: '研发', definition: {} },
+  });
+  assert.equal(badExpertDefinition.status, 400);
+
+  const patchedExpert = await request(`/api/v0/client/experts/${aliceExpertId}`, {
+    method: 'PATCH',
+    token: aliceLogin.body.token,
+    body: { name: 'Renamed', definition: { persona: 'Updated persona' } },
+  });
+  assert.equal(patchedExpert.status, 200);
+  assert.equal(patchedExpert.body.expert.name, 'Renamed');
+  assert.equal(patchedExpert.body.expert.definition.persona, 'Updated persona');
+
+  const adminExperts = await request('/api/v0/client/experts', { token: adminToken });
+  assert.ok(adminExperts.body.experts.some((item) => item.id === aliceExpertId));
+  const adminList = await request('/api/v1/admin/experts', { token: adminToken });
+  assert.equal(adminList.status, 200);
+  assert.ok(adminList.body.experts.length >= 4);
+
+  const createdSystemExpert = await request('/api/v1/admin/experts', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      name: 'Admin System Expert',
+      category: '设计',
+      origin: 'system',
+      definition: { persona: 'System persona' },
+    },
+  });
+  assert.equal(createdSystemExpert.status, 201);
+  assert.equal(createdSystemExpert.body.expert.origin, 'system');
+  assert.equal(createdSystemExpert.body.expert.ownerUserId, null);
+
+  const aliceCannotEditSystem = await request(
+    `/api/v0/client/experts/${createdSystemExpert.body.expert.id}`,
+    { method: 'PATCH', token: aliceLogin.body.token, body: { name: 'Hijack' } },
+  );
+  assert.equal(aliceCannotEditSystem.status, 404);
+  const adminCannotEditSystemViaClient = await request(
+    `/api/v0/client/experts/${createdSystemExpert.body.expert.id}`,
+    { method: 'PATCH', token: adminToken, body: { name: 'Hijack' } },
+  );
+  assert.equal(adminCannotEditSystemViaClient.status, 404);
+  const adminCannotDeleteSystemViaClient = await request(
+    `/api/v0/client/experts/${createdSystemExpert.body.expert.id}`,
+    { method: 'DELETE', token: adminToken },
+  );
+  assert.equal(adminCannotDeleteSystemViaClient.status, 404);
+
+  const aliceCannotDeleteOthers = await request(
+    `/api/v0/client/experts/${aliceExpertId}`,
+    { method: 'DELETE', token: adminToken },
+  );
+  assert.equal(aliceCannotDeleteOthers.status, 204);
+  const afterDelete = await request(`/api/v0/client/experts/${aliceExpertId}`, {
+    token: aliceLogin.body.token,
+  });
+  assert.equal(afterDelete.status, 404);
+
+  const unauthExperts = await request('/api/v0/client/experts');
+  assert.equal(unauthExperts.status, 401);
+
+  const expertsUi = await request('/admin/experts', { cookie });
+  assert.equal(expertsUi.status, 200);
+  assert.match(expertsUi.body, /专家管理/);
+  assert.match(expertsUi.body, /需求分析顾问/);
+  assert.match(expertsUi.body, /系统/);
+
+  const expertForm = await request('/admin/experts/new', { cookie });
+  assert.equal(expertForm.status, 200);
+  assert.match(expertForm.body, /name="persona"/);
+  assert.match(expertForm.body, /name="category"/);
+  assert.match(expertForm.body, /研发/);
+  const expertCsrf = expertForm.body.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  assert.ok(expertCsrf);
+
+  const uiCreateExpert = await request('/admin/experts', {
+    method: 'POST',
+    cookie,
+    form: {
+      _csrf: expertCsrf,
+      name: 'UI 测试专家',
+      category: '数据分析',
+      description: '从管理后台创建',
+      origin: 'system',
+      persona: '你是一名数据分析师。',
+      enabled: 'on',
+    },
+    redirect: 'manual',
+  });
+  assert.equal(uiCreateExpert.status, 303);
+  const uiExpertsList = await request('/admin/experts', { cookie });
+  assert.match(uiExpertsList.body, /UI 测试专家/);
+  assert.match(uiExpertsList.body, /数据分析/);
+
+  const adminListAfter = await request('/api/v1/admin/experts', { token: adminToken });
+  const uiExpert = adminListAfter.body.experts.find((item) => item.name === 'UI 测试专家');
+  assert.ok(uiExpert);
+  const editExpertPage = await request(`/admin/experts/${uiExpert.id}/edit`, { cookie });
+  assert.equal(editExpertPage.status, 200);
+  assert.match(editExpertPage.body, /你是一名数据分析师。/);
+  const editCsrf = editExpertPage.body.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  assert.ok(editCsrf);
+  const uiEditExpert = await request(`/admin/experts/${uiExpert.id}/edit`, {
+    method: 'POST',
+    cookie,
+    form: {
+      _csrf: editCsrf,
+      name: 'UI 测试专家改名',
+      category: '数据分析',
+      description: '从管理后台创建',
+      origin: 'system',
+      persona: '你是一名资深数据分析师。',
+      enabled: 'on',
+    },
+    redirect: 'manual',
+  });
+  assert.equal(uiEditExpert.status, 303);
+  const editedExpert = await request(`/api/v1/admin/experts/${uiExpert.id}`, { token: adminToken });
+  assert.equal(editedExpert.body.expert.name, 'UI 测试专家改名');
+  assert.equal(editedExpert.body.expert.definition.persona, '你是一名资深数据分析师。');
+
+  const uiDeleteExpert = await request(`/admin/experts/${uiExpert.id}/delete`, {
+    method: 'POST',
+    cookie,
+    form: { _csrf: editCsrf },
+    redirect: 'manual',
+  });
+  assert.equal(uiDeleteExpert.status, 303);
+  const deletedExpert = await request(`/api/v1/admin/experts/${uiExpert.id}`, { token: adminToken });
+  assert.equal(deletedExpert.status, 404);
 
   console.log('hoshi-gateway smoke test passed');
 } finally {

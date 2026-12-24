@@ -1,3 +1,4 @@
+import { EXPERT_CATEGORIES } from '../domain/experts.js';
 import {
   DEFAULT_PROVIDER_TYPE,
   providerTypeLabel,
@@ -106,5 +107,34 @@ export function pluginFormPage({ user, values = {} }) {
     values,
     editing,
     action: editing ? `/admin/plugins/${encodeURIComponent(values.id)}/edit` : '/admin/plugins',
+  });
+}
+
+/** Build the experts list HTML. */
+export function expertsPage({ user, experts }) {
+  return renderView('experts', {
+    title: '专家管理',
+    user,
+    experts: experts.map((item) => ({ ...item, isSystem: item.origin === 'system' })),
+  });
+}
+
+/** Build the expert create/edit HTML. */
+export function expertFormPage({ user, values = {} }) {
+  const editing = Boolean(values.id);
+  const category = values.category ?? EXPERT_CATEGORIES[0];
+  const origin = values.origin ?? 'system';
+  return renderView('expert-form', {
+    title: editing ? '编辑专家' : '新建专家',
+    user,
+    values: {
+      ...values,
+      personaText: values.personaText ?? values.definition?.persona ?? '',
+    },
+    categories: EXPERT_CATEGORIES.map((name) => ({ name, selected: name === category })),
+    systemSelected: origin === 'system',
+    personalSelected: origin === 'personal',
+    editing,
+    action: editing ? `/admin/experts/${encodeURIComponent(values.id)}/edit` : '/admin/experts',
   });
 }

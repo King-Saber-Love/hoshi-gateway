@@ -1,0 +1,27 @@
+<h1>专家管理</h1>
+<div class="card"><a href="/admin/experts/new"><button type="button">新建专家</button></a></div>
+<table>
+  <thead><tr><th>名称</th><th>来源</th><th>领域</th><th>描述</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>
+    {{#each experts}}
+    <tr>
+      <td>{{name}}</td>
+      <td>{{#if isSystem}}系统{{else}}个人{{/if}}</td>
+      <td>{{category}}</td>
+      <td>{{description}}</td>
+      <td>{{#if enabled}}启用{{else}}停用{{/if}}</td>
+      <td>
+        <div class="actions">
+          <a href="/admin/experts/{{id}}/edit">编辑</a>
+          <form class="inline" method="post" action="/admin/experts/{{id}}/delete">
+            <input type="hidden" name="_csrf" value="{{user.csrf}}">
+            <button type="submit" class="danger">删除</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="6">暂无专家</td></tr>
+    {{/each}}
+  </tbody>
+</table>

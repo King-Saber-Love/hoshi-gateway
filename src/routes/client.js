@@ -1,4 +1,4 @@
-import { readJson, sendJson } from '../http.js';
+import { readJson, sendJson, sendNoContent } from '../http.js';
 import { requireSession } from './auth.js';
 
 /** Handle client login and logout routes. */
@@ -22,6 +22,48 @@ export async function handleClient(req, res, context, path, method) {
     context.application.client.logout(session.token);
     sendJson(res, 200, { ok: true });
     return true;
+  }
+
+  if (path.startsWith('/api/v0/client/experts')) {
+    const session = requireSession(req, context);
+    const actor = session.user;
+    const { client } = context.application;
+
+    if (path === '/api/v0/client/experts') {
+      if (method === 'GET') {
+        const url = new URL(req.url ?? '/', 'http://localhost');
+        const filters = {
+          origin: url.searchParams.get('origin') || undefined,
+          category: url.searchParams.get('category') || undefined,
+        };
+        sendJson(res, 200, { experts: client.listExperts(actor, filters) });
+        return true;
+      }
+      if (method === 'POST') {
+        const body = await readJson(req);
+        sendJson(res, 201, { expert: client.createExpert(actor, body) });
+        return true;
+      }
+    }
+
+    const match = path.match(/^\/api\/v0\/client\/experts\/([^/]+)$/);
+    if (match) {
+      const id = decodeURIComponent(match[1]);
+      if (method === 'GET') {
+        sendJson(res, 200, { expert: client.getExpert(actor, id) });
+        return true;
+      }
+      if (method === 'PATCH') {
+        const body = await readJson(req);
+        sendJson(res, 200, { expert: client.updateExpert(actor, id, body) });
+        return true;
+      }
+      if (method === 'DELETE') {
+        client.deleteExpert(actor, id);
+        sendNoContent(res);
+        return true;
+      }
+    }
   }
   return false;
 }

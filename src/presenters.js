@@ -67,3 +67,27 @@ export function presentPlugin(plugin) {
     updatedAt: plugin.updatedAt,
   };
 }
+
+function parseDefinition(value) {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return { persona: '', skillRequirements: [], connectorRequirements: [] };
+  }
+}
+
+/** Public expert fields. Summary omits the definition body. */
+export function presentExpert(expert, includeDefinition = true) {
+  return {
+    id: expert.id,
+    ownerUserId: expert.ownerUserId,
+    origin: expert.origin,
+    category: expert.category,
+    name: expert.name,
+    description: expert.description,
+    ...(includeDefinition ? { definition: parseDefinition(expert.definitionJson) } : {}),
+    enabled: expert.enabled,
+    createdAt: expert.createdAt,
+    updatedAt: expert.updatedAt,
+  };
+}

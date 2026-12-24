@@ -75,6 +75,23 @@ export function mapPlugin(row) {
   };
 }
 
+/** Map an experts row to the internal expert record. */
+export function mapExpert(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    ownerUserId: row.owner_user_id,
+    origin: row.origin,
+    category: row.category,
+    name: row.name,
+    description: row.description,
+    definitionJson: row.definition_json,
+    enabled: Boolean(row.enabled),
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+  };
+}
+
 /** Map a tokens row to the internal token record. */
 export function mapToken(row) {
   if (!row) return null;

@@ -1,4 +1,5 @@
 import { createAuthService } from './auth-service.js';
+import { createExpertService } from './expert-service.js';
 import { createClientService } from './client-service.js';
 import { createKeyService } from './key-service.js';
 import { createPluginService } from './plugin-service.js';
@@ -19,6 +20,7 @@ export function createServices({ config, repositories, encryptionKey }) {
     providers: createProviderService(repositories),
     keys: createKeyService({ ...repositories, encryptionKey }),
     plugins: createPluginService(repositories),
+    experts: createExpertService({ experts: repositories.experts }),
     client: createClientService({ auth, repositories, encryptionKey }),
   };
 }

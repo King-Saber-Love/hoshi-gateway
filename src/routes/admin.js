@@ -117,6 +117,41 @@ export async function handleAdmin(req, res, context, url, path, method) {
     return sendNoContent(res);
   }
 
+  if (path === '/api/v1/admin/experts' && method === 'GET') {
+    return sendJson(res, 200, { experts: admin.listExperts() });
+  }
+  if (path === '/api/v1/admin/experts' && method === 'POST') {
+    const body = await readJson(req);
+    return sendJson(res, 201, {
+      expert: admin.createExpert({
+        name: requiredString(body.name, 'name'),
+        category: requiredString(body.category, 'category'),
+        description: body.description,
+        origin: body.origin,
+        definition: body.definition,
+        enabled: body.enabled,
+      }),
+    });
+  }
+
+  match = path.match(/^\/api\/v1\/admin\/experts\/([^/]+)$/);
+  if (match && method === 'GET') {
+    return sendJson(res, 200, { expert: admin.getExpert(idFrom(match)) });
+  }
+  if (match && method === 'PATCH') {
+    const body = await readJson(req);
+    return sendJson(res, 200, {
+      expert: admin.updateExpert(
+        idFrom(match),
+        pickPatch(body, ['name', 'category', 'description', 'definition', 'enabled', 'origin']),
+      ),
+    });
+  }
+  if (match && method === 'DELETE') {
+    admin.deleteExpert(idFrom(match));
+    return sendNoContent(res);
+  }
+
   if (path === '/api/v1/admin/plugins' && method === 'GET') {
     return sendJson(res, 200, { plugins: admin.listPlugins() });
   }

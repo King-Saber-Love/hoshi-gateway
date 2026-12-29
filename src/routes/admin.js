@@ -210,6 +210,7 @@ export async function handleAdmin(req, res, context, url, path, method) {
         manifestUrl: body.manifestUrl,
         checksum: body.checksum,
         enabled: body.enabled,
+        required: body.required,
       }),
     });
   }
@@ -223,7 +224,7 @@ export async function handleAdmin(req, res, context, url, path, method) {
     return sendJson(res, 200, {
       plugin: admin.updatePlugin(
         idFrom(match),
-        pickPatch(body, ['name', 'version', 'description', 'githubUrl', 'manifestUrl', 'checksum', 'enabled']),
+        pickPatch(body, ['name', 'version', 'description', 'githubUrl', 'manifestUrl', 'checksum', 'enabled', 'required']),
       ),
     });
   }

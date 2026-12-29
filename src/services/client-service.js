@@ -3,7 +3,7 @@ import { presentPlugin, presentProvider, presentUser } from '../presenters.js';
 import { requiredString } from '../validation.js';
 
 /** Client-facing login and configuration delivery. */
-export function createClientService({ auth, repositories, encryptionKey }) {
+export function createClientService({ auth, repositories, encryptionKey, pluginMarketIndexUrl = '' }) {
   function login(input) {
     const username = requiredString(input.username, 'username');
     const password = requiredString(input.password, 'password');
@@ -32,6 +32,8 @@ export function createClientService({ auth, repositories, encryptionKey }) {
       .filter((plugin) => plugin.enabled)
       .map(presentPlugin);
 
+    const policyRevision = plugins.reduce((revision, plugin) => Math.max(revision, plugin.updatedAt), 0);
+
     return {
       token: issued.token,
       tokenType: issued.tokenType,
@@ -39,6 +41,11 @@ export function createClientService({ auth, repositories, encryptionKey }) {
       user: presentUser(user),
       providers,
       plugins,
+      pluginPolicy: {
+        revision: policyRevision,
+        indexUrl: pluginMarketIndexUrl,
+        required: plugins.filter((plugin) => plugin.required),
+      },
     };
   }
 
@@ -47,9 +54,15 @@ export function createClientService({ auth, repositories, encryptionKey }) {
     return { user: presentUser(session.user), expiresAt: session.expiresAt };
   }
 
+  function plugins() {
+    const items = repositories.plugins.list().filter((plugin) => plugin.enabled).map(presentPlugin);
+    const revision = items.reduce((value, plugin) => Math.max(value, plugin.updatedAt), 0);
+    return { plugins: items, pluginPolicy: { revision, indexUrl: pluginMarketIndexUrl, required: items.filter((plugin) => plugin.required) } };
+  }
+
   function logout(token) {
     auth.logout(token);
   }
 
-  return { login, identity, logout };
+  return { login, identity, logout, plugins };
 }

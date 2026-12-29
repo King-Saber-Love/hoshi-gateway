@@ -125,7 +125,7 @@ try {
     INSERT INTO schema_migrations(version, applied_at) VALUES (5, 0);
   `);
   applyMigrations(compatibleDb);
-  assert.equal(compatibleDb.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 7);
+  assert.equal(compatibleDb.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 8);
   assert.equal(
     compatibleDb.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'gateway_market_skills'").get().n,
     1,
@@ -139,11 +139,11 @@ try {
   const unsupportedDb = new DatabaseSync(':memory:');
   unsupportedDb.exec(`
     CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
-    INSERT INTO schema_migrations(version, applied_at) VALUES (8, 0);
+    INSERT INTO schema_migrations(version, applied_at) VALUES (9, 0);
   `);
   assert.throws(
     () => applyMigrations(unsupportedDb),
-    /Database schema version 8 is newer than gateway version 7/,
+    /Database schema version 9 is newer than gateway version 8/,
   );
   unsupportedDb.close();
 
@@ -589,7 +589,7 @@ try {
     const migrated = openDatabase({ dataDir: legacyData, databaseFile: 'gateway.sqlite' });
     try {
       assert.deepEqual(createProvidersRepository(migrated).findById('prv_legacy').models, []);
-      assert.equal(migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 7);
+      assert.equal(migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 8);
     } finally {
       migrated.close();
     }

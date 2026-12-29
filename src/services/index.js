@@ -25,6 +25,6 @@ export function createServices({ config, repositories, encryptionKey }) {
     experts: createExpertService({ experts: repositories.experts }),
     marketSkills: createMarketSkillService({ marketSkills: repositories.marketSkills }),
     marketConnectors: createMarketConnectorService({ marketConnectors: repositories.marketConnectors }),
-    client: createClientService({ auth, repositories, encryptionKey }),
+    client: createClientService({ auth, repositories, encryptionKey, pluginMarketIndexUrl: config.pluginMarketIndexUrl }),
   };
 }

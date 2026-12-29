@@ -10,6 +10,7 @@ function defaultConfig() {
     storage: { dataDir: './data', databaseFile: 'gateway.sqlite', secretFile: 'secret.key' },
     bootstrapAdmin: { username: 'admin', password: 'change-me' },
     security: { tokenTtlSeconds: 604800, secret: '' },
+    pluginMarket: { indexUrl: '' },
   };
 }
 
@@ -77,6 +78,7 @@ export function loadConfig(env = process.env) {
   const storage = requireObject(fileConfig.storage ?? {}, 'storage');
   const bootstrapAdmin = requireObject(fileConfig.bootstrapAdmin ?? {}, 'bootstrapAdmin');
   const security = requireObject(fileConfig.security ?? {}, 'security');
+  const pluginMarket = requireObject(fileConfig.pluginMarket ?? {}, 'pluginMarket');
 
   const port = numberSetting(firstDefined(env.PORT, server.port, defaults.server.port), 'server.port', defaults.server.port);
   const tokenTtlSeconds = numberSetting(
@@ -108,6 +110,14 @@ export function loadConfig(env = process.env) {
       defaults.bootstrapAdmin.password,
     ),
   };
+  const pluginMarketIndexUrl = String(env.HOSHI_PLUGIN_MARKET_INDEX_URL ?? pluginMarket.indexUrl ?? defaults.pluginMarket.indexUrl).trim();
+  if (pluginMarketIndexUrl) {
+    let parsed;
+    try { parsed = new URL(pluginMarketIndexUrl); } catch { throw new Error('pluginMarket.indexUrl must be a valid URL'); }
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hash) {
+      throw new Error('pluginMarket.indexUrl must be an HTTPS URL without credentials or a fragment');
+    }
+  }
 
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error('server.port must be an integer between 0 and 65535');
@@ -130,5 +140,6 @@ export function loadConfig(env = process.env) {
     configuredSecret: firstDefined(env.HOSHI_GATEWAY_SECRET, security.secret) || undefined,
     tokenTtlSeconds,
     bootstrapAdmin: bootstrap,
+    pluginMarketIndexUrl,
   };
 }

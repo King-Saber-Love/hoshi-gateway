@@ -70,6 +70,7 @@ export function mapPlugin(row) {
     manifestUrl: row.manifest_url,
     checksum: row.checksum,
     enabled: Boolean(row.enabled),
+    required: Boolean(row.required),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
   };

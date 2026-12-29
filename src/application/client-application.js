@@ -15,6 +15,10 @@ export function createClientApplication({ client, experts }) {
     client.logout(token);
   }
 
+  function plugins() {
+    return client.plugins();
+  }
+
   function contract() {
     return { product: 'hoshi-gateway', authProtocol: '/api/v0/client' };
   }
@@ -53,7 +57,7 @@ export function createClientApplication({ client, experts }) {
   }
 
   return {
-    login, identity, logout, contract,
+    login, identity, logout, plugins, contract,
     listExperts, getExpert, createExpert, updateExpert, deleteExpert,
     listMarketSkills, getMarketSkill,
     listMarketConnectors,

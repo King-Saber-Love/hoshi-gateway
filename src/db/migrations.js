@@ -151,6 +151,15 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 8,
+    up(db) {
+      const table = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'plugins'").get();
+      if (Number(table.n) > 0) {
+        db.exec(`ALTER TABLE plugins ADD COLUMN required INTEGER NOT NULL DEFAULT 0 CHECK (required IN (0, 1));`);
+      }
+    },
+  },
 ];
 
 /** Apply pending schema migrations in order. */

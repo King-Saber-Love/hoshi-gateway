@@ -63,6 +63,7 @@ export function presentPlugin(plugin) {
     manifestUrl: plugin.manifestUrl,
     checksum: plugin.checksum,
     enabled: plugin.enabled,
+    required: plugin.required,
     createdAt: plugin.createdAt,
     updatedAt: plugin.updatedAt,
   };

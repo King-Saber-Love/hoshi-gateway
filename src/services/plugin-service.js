@@ -33,6 +33,7 @@ export function createPluginService({ plugins }) {
       manifestUrl: optionalString(input.manifestUrl, 'manifestUrl'),
       checksum: optionalString(input.checksum, 'checksum'),
       enabled: optionalBoolean(input.enabled, 'enabled', true),
+      required: optionalBoolean(input.required, 'required', false),
       createdAt: now,
       updatedAt: now,
     });
@@ -48,6 +49,7 @@ export function createPluginService({ plugins }) {
     if ('manifestUrl' in patch) next.manifestUrl = optionalString(patch.manifestUrl, 'manifestUrl');
     if ('checksum' in patch) next.checksum = optionalString(patch.checksum, 'checksum');
     if ('enabled' in patch) next.enabled = optionalBoolean(patch.enabled, 'enabled', true);
+    if ('required' in patch) next.required = optionalBoolean(patch.required, 'required', false);
     return plugins.update(id, next);
   }
 

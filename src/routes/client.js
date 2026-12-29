@@ -13,6 +13,11 @@ export async function handleClient(req, res, context, path, method) {
     sendJson(res, 200, context.application.client.identity(session.token));
     return true;
   }
+  if (method === 'GET' && path === '/api/v0/client/plugins') {
+    requireSession(req, context);
+    sendJson(res, 200, context.application.client.plugins());
+    return true;
+  }
   if (method === 'GET' && path === '/api/v0/client/contract') {
     sendJson(res, 200, context.application.client.contract());
     return true;

@@ -8,6 +8,7 @@ const UPDATE_COLUMNS = {
   manifestUrl: 'manifest_url',
   checksum: 'checksum',
   enabled: 'enabled',
+  required: 'required',
 };
 
 /** Plugin persistence. */
@@ -24,8 +25,8 @@ export function createPluginsRepository(db) {
     db.prepare(`
       INSERT INTO plugins (
         id, name, version, description, github_url, manifest_url, checksum,
-        enabled, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        enabled, required, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       plugin.id,
       plugin.name,
@@ -35,6 +36,7 @@ export function createPluginsRepository(db) {
       plugin.manifestUrl,
       plugin.checksum,
       Number(plugin.enabled),
+      Number(plugin.required),
       plugin.createdAt,
       plugin.updatedAt,
     );

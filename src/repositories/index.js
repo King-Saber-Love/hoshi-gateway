@@ -1,6 +1,5 @@
 import { createExpertsRepository } from './experts.js';
 import { createKeysRepository } from './keys.js';
-import { createMarketConnectorsRepository } from './market-connectors.js';
 import { createMarketSkillsRepository } from './market-skills.js';
 import { createPluginsRepository } from './plugins.js';
 import { createProvidersRepository } from './providers.js';
@@ -16,7 +15,6 @@ export function createRepositories(db) {
     plugins: createPluginsRepository(db),
     experts: createExpertsRepository(db),
     marketSkills: createMarketSkillsRepository(db),
-    marketConnectors: createMarketConnectorsRepository(db),
     tokens: createTokensRepository(db),
   };
 }

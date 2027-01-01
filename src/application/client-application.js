@@ -1,4 +1,4 @@
-import { presentExpert, presentMarketConnector, presentMarketSkill } from '../presenters.js';
+import { presentExpert, presentMarketSkill } from '../presenters.js';
 
 /** Client use cases exposed to HTTP adapters. */
 export function createClientApplication({ client, experts }) {
@@ -52,14 +52,9 @@ export function createClientApplication({ client, experts }) {
     return { ...presentMarketSkill(skill), files: skill.files, publishedAt: skill.publishedAt };
   }
 
-  function listMarketConnectors() {
-    return client.marketConnectors.list({ enabledOnly: true }).map(presentMarketConnector);
-  }
-
   return {
     login, identity, logout, plugins, contract,
     listExperts, getExpert, createExpert, updateExpert, deleteExpert,
     listMarketSkills, getMarketSkill,
-    listMarketConnectors,
   };
 }
